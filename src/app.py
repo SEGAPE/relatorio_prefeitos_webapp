@@ -156,7 +156,7 @@ def renderizar_aba_2024():
 
     municipio_escolhido = None
     with col_mun:
-        st.markdown("**Selecione o município**")
+        st.markdown("**Selecione o município.**")
         municipios_uf = (
             municipios[municipios["sigla_uf"] == uf_escolhida]["nome"]
             .sort_values()
