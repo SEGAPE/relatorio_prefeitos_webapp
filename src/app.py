@@ -2,6 +2,11 @@ import streamlit as st
 import pandas as pd
 import urllib.parse
 
+PANORAMA_BASE_URL = (
+    "https://storage.googleapis.com/"
+    "br-mec-privado-relatorio-prefeitos/panorama-mun_092026/"
+)
+
 st.set_page_config(page_title="Download de Relatórios", layout="wide")
 
 st.markdown(
@@ -101,7 +106,7 @@ def renderizar_aba_csv(csv_path, base_url, prefix):
     with col_uf:
         st.markdown("**Selecione UF**")
         uf_escolhida = st.selectbox(
-            "",
+            "UF",
             options=ufs,
             index=None,
             placeholder="Selecione a UF",
@@ -117,7 +122,7 @@ def renderizar_aba_csv(csv_path, base_url, prefix):
             if uf_escolhida else []
         )
         municipio_escolhido = st.selectbox(
-            "",
+            "Município",
             options=municipios_uf,
             index=None,
             placeholder="Digite aqui seu município",
@@ -146,7 +151,7 @@ def renderizar_aba_2024():
     with col_uf:
         st.markdown("**Selecione UF**")
         uf_escolhida = st.selectbox(
-            "",
+            "UF",
             options=ufs,
             index=None,
             placeholder="Selecione a UF",
@@ -164,7 +169,7 @@ def renderizar_aba_2024():
             if uf_escolhida else []
         )
         municipio_escolhido = st.selectbox(
-            "",
+            "Município",
             options=municipios_uf,
             index=None,
             placeholder="Digite aqui seu município",
@@ -194,7 +199,9 @@ def renderizar_aba_2024():
 
 
 st.markdown("<p style='margin:0 0 2px 0; font-weight:600;'>Selecione o relatório</p>", unsafe_allow_html=True)
-tab1, tab2 = st.tabs(["Relatório Educacional 2025", "Relatório Equidade Racial"])
+tab1, tab2, tab3 = st.tabs(
+    ["Relatório Educacional 2025", "Relatório Equidade Racial", "Relatório Brasil Aprende +"]
+)
 
 with tab1:
     renderizar_aba_csv(
@@ -208,4 +215,11 @@ with tab2:
         csv_path="src/static/atm_eq_pdf_index_uf.csv",
         base_url="https://storage.googleapis.com/br-mec-privado-relatorio-prefeitos/atm-eq_052026/",
         prefix="eq2025",
+    )
+
+with tab3:
+    renderizar_aba_csv(
+        csv_path="src/static/panorama_mun_index.csv",
+        base_url=PANORAMA_BASE_URL,
+        prefix="panorama",
     )
