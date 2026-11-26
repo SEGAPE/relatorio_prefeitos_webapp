@@ -1,0 +1,9 @@
+{
+  "titulo": "Panorama Escola em Tempo Integral",
+  "descricao": "Programa Escola em Tempo Integral no seu estado",
+  "nivel": "estadual",
+  "ordem": 4,
+  "ativo": true,
+  "versao": "padrao",
+  "capa": "_capa.jpg"
+}

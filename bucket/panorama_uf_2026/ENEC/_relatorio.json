@@ -1,0 +1,9 @@
+{
+  "titulo": "Panorama Escolas Conectadas",
+  "descricao": "Estratégia Nacional de Escolas Conectadas no seu estado",
+  "nivel": "estadual",
+  "ordem": 3,
+  "ativo": true,
+  "versao": "padrao",
+  "capa": "_capa.jpg"
+}

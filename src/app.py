@@ -1,4 +1,3 @@
-import base64
 import html
 import os
 import urllib.parse
@@ -6,34 +5,14 @@ import urllib.parse
 import pandas as pd
 import streamlit as st
 
-STORAGE = "https://storage.googleapis.com/br-mec-privado-relatorio-prefeitos/"
+from catalogo import abrir_fonte, carregar_catalogo, disponiveis
 
-RELATORIOS = [
-    {
-        "titulo": "Relatório Brasil Aprende +",
-        "descricao": "Informações sobre IDEB e aprendizagem no seu município",
-        "csv": "src/static/panorama_mun_index.csv",
-        "base_url": STORAGE + "panorama-mun_092026/",
-        "capa": "src/static/capas/panorama.jpg",
-        "cor": ("#E52207", "#8A1304"),
-    },
-    {
-        "titulo": "Relatório Equidade Racial",
-        "descricao": "Informações sobre equidade racial no seu município",
-        "csv": "src/static/atm_eq_pdf_index_uf.csv",
-        "base_url": STORAGE + "atm-eq_052026/",
-        "capa": "src/static/capas/eq.jpg",
-        "cor": ("#168821", "#0B4A12"),
-    },
-    {
-        "titulo": "Relatório Educacional 2025",
-        "descricao": "Informações sobre as políticas do MEC no seu município",
-        "csv": "src/static/atm_pdf_index_uf.csv",
-        "base_url": STORAGE + "atm_2026/",
-        "capa": "src/static/capas/atm.jpg",
-        "cor": ("#1351B4", "#0C326F"),
-    },
-]
+# Onde o app procura os relatórios (gs://bucket ou uma pasta local, para teste) e o endereço
+# usado nos links e nas capas. Os relatórios vêm das pastas do bucket com _relatorio.json
+# (ver src/catalogo.py e o README); não há lista fixa no código.
+FONTE = os.environ.get("RELATORIOS_FONTE", "gs://br-mec-privado-relatorio-prefeitos")
+STORAGE = os.environ.get("RELATORIOS_STORAGE", "https://storage.googleapis.com/br-mec-privado-relatorio-prefeitos/")
+ATUALIZA_A_CADA = 3600  # segundos: pasta nova no bucket aparece em até 1 hora
 
 st.set_page_config(page_title="Download de Relatórios", layout="wide")
 
@@ -61,10 +40,10 @@ st.markdown(
         [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.5rem !important; }
         [data-testid="stHorizontalBlock"] > div { min-width: 0 !important; }
 
-        /* Relatórios: 3 em linha no desktop, 1 por linha no celular; cada card = capa + texto */
+        /* Relatórios: quantos couberem por linha no desktop, 1 por linha no celular */
         .grade {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
             gap: 0.6rem;
             margin-top: 0.5rem;
         }
@@ -86,6 +65,7 @@ st.markdown(
             justify-content: flex-end;
             padding: 0.25rem;
             color: white;
+            background: linear-gradient(160deg, #1351B4, #0C326F) center/cover;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
             transition: transform 0.15s ease, box-shadow 0.15s ease;
         }
@@ -95,72 +75,71 @@ st.markdown(
         .nome { font-weight: 600; font-size: 0.82rem; line-height: 1.2; color: #1351B4; }
         .card:hover .nome { text-decoration: underline; }
         .desc { font-size: 0.85rem; line-height: 1.3; color: #444; }
-        .card.indisponivel { pointer-events: none; opacity: 0.45; }
-        .card.indisponivel .nome { color: #636363; }
+        .secao { font-weight: 600; font-size: 0.85rem; color: #1B1B1B; margin-top: 1rem; }
+        .vazio { font-size: 0.85rem; color: #636363; margin-top: 0.5rem; }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 
-@st.cache_data
-def capa_data_uri(caminho):
-    with open(caminho, "rb") as f:
-        return "data:image/jpeg;base64," + base64.b64encode(f.read()).decode()
+@st.cache_data(ttl=ATUALIZA_A_CADA, show_spinner="Carregando os relatórios…")
+def catalogo():
+    return carregar_catalogo(abrir_fonte(FONTE))
 
 
 @st.cache_data
-def carregar_indices():
-    """Lê o índice de cada relatório e devolve (todos os municípios, índices por relatório)."""
-    indices = []
-    for rel in RELATORIOS:
-        if os.path.exists(rel["csv"]):
-            df = pd.read_csv(rel["csv"], dtype={"cod_ibge": str})
-            indices.append(df.set_index(["uf", "municipio"])["caminho"].to_dict())
-        else:
-            indices.append({})
-    municipios = sorted({chave for idx in indices for chave in idx})
-    return municipios, indices
+def municipios():
+    df = pd.read_csv("src/static/municipios.csv", dtype=str)
+    return df.sort_values(["sigla_uf", "nome"]).reset_index(drop=True)
 
 
-def grade_html(uf, municipio):
-    cards = []
-    for rel, idx in zip(RELATORIOS, indices):
-        titulo = html.escape(rel["titulo"])
-        desc = html.escape(rel["descricao"])
-        caminho = idx.get((uf, municipio))
-        c1, c2 = rel["cor"]
-        if rel.get("capa"):
-            capa = (
-                f"<div class='capa' style=\"background:url('{capa_data_uri(rel['capa'])}') "
-                f"center/cover\"></div>"
-            )
-        else:
-            capa = (
-                f"<div class='capa' style='background:linear-gradient(160deg,{c1},{c2})'>"
-                f"<strong>{titulo}</strong></div>"
-            )
-        texto = (
-            f"<div class='texto'><div class='nome'>{titulo}</div>"
-            f"<div class='desc'>{desc}</div></div>"
-        )
-        if caminho:
-            url = html.escape(rel["base_url"] + urllib.parse.quote(caminho, safe="/"))
-            cards.append(f"<a class='card' href='{url}' target='_blank' rel='noopener'>{capa}{texto}</a>")
-        else:
-            cards.append(f"<div class='card indisponivel'>{capa}{texto}</div>")
-    return f"<div class='grade'>{''.join(cards)}</div>"
+def url(caminho):
+    return html.escape(STORAGE + urllib.parse.quote(caminho, safe="/"))
 
 
-municipios, indices = carregar_indices()
-ufs = sorted({uf for uf, _ in municipios})
+def card_html(rel, caminho):
+    titulo = html.escape(rel.titulo)
+    desc = html.escape(rel.descricao)
+    if rel.capa:
+        capa = f"<div class='capa' style=\"background-image:url('{url(rel.capa)}')\"></div>"
+    else:
+        capa = f"<div class='capa'><strong>{titulo}</strong></div>"
+    texto = f"<div class='texto'><div class='nome'>{titulo}</div><div class='desc'>{desc}</div></div>"
+    return f"<a class='card' href='{url(caminho)}' target='_blank' rel='noopener'>{capa}{texto}</a>"
+
+
+def grade_html(itens):
+    return f"<div class='grade'>{''.join(card_html(rel, caminho) for rel, caminho in itens)}</div>"
+
+
+cat = catalogo()
+mun = municipios()
+ufs = sorted(mun["sigla_uf"].unique())
 
 # Estado inicial: primeira UF e primeiro município em ordem alfabética
 col_uf, col_mun = st.columns([1, 3])
 with col_uf:
     uf = st.selectbox("UF", options=ufs, index=0, key="uf")
 with col_mun:
-    opcoes = [m for u, m in municipios if u == uf]
-    municipio = st.selectbox("Município", options=opcoes, index=0, key=f"mun_{uf}")
+    da_uf = mun[mun["sigla_uf"] == uf]
+    cod = st.selectbox(
+        "Município",
+        options=da_uf["id_municipio"].tolist(),
+        format_func=dict(zip(da_uf["id_municipio"], da_uf["nome"])).get,
+        index=0,
+        key=f"mun_{uf}",
+    )
 
-st.markdown(grade_html(uf, municipio), unsafe_allow_html=True)
+do_municipio = disponiveis(cat, "municipal", cod)
+do_estado = disponiveis(cat, "estadual", uf)
+
+if do_municipio:
+    st.markdown(grade_html(do_municipio), unsafe_allow_html=True)
+else:
+    st.markdown("<div class='vazio'>Ainda não há relatórios publicados para este município.</div>", unsafe_allow_html=True)
+if do_estado:
+    st.markdown(
+        f"<div class='secao'>Relatórios do estado ({html.escape(uf)})</div>{grade_html(do_estado)}",
+        unsafe_allow_html=True,
+    )
