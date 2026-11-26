@@ -47,7 +47,11 @@ st.markdown(
             gap: 0.6rem;
             margin-top: 0.5rem;
         }
-        @media (max-width: 640px) { .grade { grid-template-columns: 1fr; } }
+        @media (max-width: 640px) {
+            .grade { grid-template-columns: 1fr; gap: 0.4rem; }
+            .capa { width: 40px; }  /* cards mais baixos: a moldura do gov.br tem 480 px no celular */
+            .desc { font-size: 0.8rem; line-height: 1.25; }
+        }
         .card {
             display: flex;
             align-items: center;
@@ -75,7 +79,9 @@ st.markdown(
         .nome { font-weight: 600; font-size: 0.82rem; line-height: 1.2; color: #1351B4; }
         .card:hover .nome { text-decoration: underline; }
         .desc { font-size: 0.85rem; line-height: 1.3; color: #444; }
-        .secao { font-weight: 600; font-size: 0.85rem; color: #1B1B1B; margin-top: 1rem; }
+        /* Chave Do município | Do estado: compacta, para caber na moldura do gov.br */
+        [data-testid="stButtonGroup"] button { min-height: 0 !important; padding: 0.15rem 0.7rem !important; }
+        [data-testid="stButtonGroup"] button p { font-size: 0.8rem; }
         .vazio { font-size: 0.85rem; color: #636363; margin-top: 0.5rem; }
     </style>
     """,
@@ -134,12 +140,17 @@ with col_mun:
 do_municipio = disponiveis(cat, "municipal", cod)
 do_estado = disponiveis(cat, "estadual", uf)
 
-if do_municipio:
-    st.markdown(grade_html(do_municipio), unsafe_allow_html=True)
+# O gov.br embute o app numa moldura de altura fixa (260 px no computador, 480 px no celular):
+# um grupo de cards por vez, com a chave só quando a UF tem relatório estadual.
+MUNICIPIO, ESTADO = "Do município", f"Do estado ({uf})"
+grupo = MUNICIPIO
+if do_estado:
+    grupo = st.segmented_control(
+        "Relatórios", options=[MUNICIPIO, ESTADO], default=MUNICIPIO, key=f"grupo_{uf}", label_visibility="collapsed"
+    ) or MUNICIPIO
+
+itens = do_municipio if grupo == MUNICIPIO else do_estado
+if itens:
+    st.markdown(grade_html(itens), unsafe_allow_html=True)
 else:
     st.markdown("<div class='vazio'>Ainda não há relatórios publicados para este município.</div>", unsafe_allow_html=True)
-if do_estado:
-    st.markdown(
-        f"<div class='secao'>Relatórios do estado ({html.escape(uf)})</div>{grade_html(do_estado)}",
-        unsafe_allow_html=True,
-    )
