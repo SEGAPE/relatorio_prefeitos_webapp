@@ -1,0 +1,9 @@
+{
+  "titulo": "Relatório Educacional do Estado",
+  "descricao": "Informações sobre as políticas do MEC no seu estado",
+  "nivel": "estadual",
+  "ordem": 1,
+  "ativo": true,
+  "versao": "padrao",
+  "capa": "_capa.jpg"
+}

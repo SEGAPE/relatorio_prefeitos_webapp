@@ -1,0 +1,8 @@
+{
+  "titulo": "Relatório Equidade Racial",
+  "descricao": "Informações sobre equidade racial no seu município",
+  "nivel": "municipal",
+  "ordem": 2,
+  "ativo": true,
+  "capa": "_capa.jpg"
+}
