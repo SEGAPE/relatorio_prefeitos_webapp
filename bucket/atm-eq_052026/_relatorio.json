@@ -3,6 +3,6 @@
   "descricao": "Informações sobre equidade racial no seu município",
   "nivel": "municipal",
   "ordem": 2,
-  "ativo": true,
+  "ativo": false,
   "capa": "_capa.jpg"
 }
